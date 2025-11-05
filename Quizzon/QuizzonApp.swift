@@ -9,9 +9,15 @@ import SwiftUI
 
 @main
 struct QuizzonApp: App {
+    @StateObject private var navigator = Navigator()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            NavigationStack(path: $navigator.path) {
+                QuizListView()
+                    .applyRoute()
+            }
         }
+        .environmentObject(navigator)
     }
 }

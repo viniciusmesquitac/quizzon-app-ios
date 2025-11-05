@@ -1,0 +1,28 @@
+//
+//  RouteDestinationView.swift
+//  Quizzon
+//
+//  Created by Vinicius Mesquita Coelho on 27/10/25.
+//
+
+import SwiftUI
+
+struct RouteDestinationView: View {
+    let route: Route
+    @EnvironmentObject var navigator: Navigator
+
+    var body: some View {
+        switch route {
+        case .webView(let request):
+            WebViewContainer(request: request)
+        }
+    }
+}
+
+extension View {
+    func applyRoute() -> some View {
+        self.navigationDestination(for: Route.self) { route in
+            RouteDestinationView(route: route)
+        }
+    }
+}
