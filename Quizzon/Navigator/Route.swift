@@ -9,4 +9,5 @@ import Foundation
 
 enum Route: Hashable {
     case webView(request: URLRequest)
+    case result(data: Data)
 }

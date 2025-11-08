@@ -1,71 +1,47 @@
+//
+//  Cache.swift
+//  Quizzon
+//
+//  Created by Vinicius Mesquita Coelho on 08/11/25.
+//
+
+import Combine
+import SwiftUI
 import Foundation
 import SwiftUI
 
-@MainActor
 final class Cache: ObservableObject {
+
+    private let cache = NSCache<NSString, NSData>()
+    @Published private(set) var keys: [String] = []
     
-    static let shared = Cache() // Instância global opcional
-    
-    @Published private(set) var memoryCache: [String: Any] = [:]
-    
-    private let directoryURL: URL
-    
-    init() {
-        // Cria pasta de cache se não existir
-        let fileManager = FileManager.default
-        let cacheDir = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first!
-        directoryURL = cacheDir.appendingPathComponent("AppCache", isDirectory: true)
-        
-        if !fileManager.fileExists(atPath: directoryURL.path) {
-            try? fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-        }
-    }
-    
-    // MARK: - Save
     func set<T: Codable>(_ value: T, forKey key: String) {
-        memoryCache[key] = value
-        
-        let fileURL = directoryURL.appendingPathComponent("\(key).json")
         do {
             let data = try JSONEncoder().encode(value)
-            try data.write(to: fileURL, options: .atomic)
+            cache.setObject(data as NSData, forKey: key as NSString)
+            if !keys.contains(key) { keys.append(key) }
         } catch {
-            print("❌ Erro ao salvar no cache:", error)
+            print("❌ Erro ao codificar \(key):", error)
         }
     }
     
-    // MARK: - Load
     func get<T: Codable>(_ type: T.Type, forKey key: String) -> T? {
-        // Primeiro tenta o cache em memória
-        if let cached = memoryCache[key] as? T {
-            return cached
-        }
-        
-        // Caso contrário, tenta carregar do disco
-        let fileURL = directoryURL.appendingPathComponent("\(key).json")
-        guard let data = try? Data(contentsOf: fileURL) else { return nil }
-        
+        guard let data = cache.object(forKey: key as NSString) else { return nil }
         do {
-            let decoded = try JSONDecoder().decode(T.self, from: data)
-            memoryCache[key] = decoded
-            return decoded
+            return try JSONDecoder().decode(T.self, from: data as Data)
         } catch {
-            print("❌ Erro ao decodificar cache:", error)
+            print("❌ Erro ao decodificar \(key):", error)
             return nil
         }
     }
     
-    // MARK: - Remove
     func remove(forKey key: String) {
-        memoryCache.removeValue(forKey: key)
-        let fileURL = directoryURL.appendingPathComponent("\(key).json")
-        try? FileManager.default.removeItem(at: fileURL)
+        cache.removeObject(forKey: key as NSString)
+        keys.removeAll(where: { $0 == key })
     }
     
-    // MARK: - Limpar tudo
-    func clearAll() {
-        memoryCache.removeAll()
-        try? FileManager.default.removeItem(at: directoryURL)
-        try? FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+    func clear() {
+        cache.removeAllObjects()
+        keys.removeAll()
     }
 }

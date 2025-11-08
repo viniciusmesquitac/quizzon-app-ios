@@ -10,6 +10,7 @@ import SwiftUI
 @main
 struct QuizzonApp: App {
     @StateObject private var navigator = Navigator()
+    @StateObject private var cache = Cache()
 
     var body: some Scene {
         WindowGroup {
@@ -18,6 +19,7 @@ struct QuizzonApp: App {
                     .applyRoute()
             }
         }
+        .environmentObject(cache)
         .environmentObject(navigator)
     }
 }

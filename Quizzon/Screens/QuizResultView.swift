@@ -9,6 +9,8 @@ import SwiftUI
 
 struct QuizResultView: View {
     
+    var result: QuizResult?
+
     var background: some View {
         LinearGradient(
             gradient: Gradient(colors: [
@@ -23,7 +25,10 @@ struct QuizResultView: View {
 
     var body: some View {
         VStack {
-           Text("")
+            if let result = result {
+                Text(result.score)
+                Text(result.total)
+            }
         }.background(background)
     }
 }

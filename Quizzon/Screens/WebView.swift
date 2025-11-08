@@ -9,34 +9,110 @@ import SwiftUI
 import WebKit
 
 struct WebView: UIViewRepresentable {
-
     var request: URLRequest
+    
+    @Binding var isLoading: Bool
+    @Binding var didFinishQuiz: Bool
+
+    @EnvironmentObject var navigator: Navigator
+    @EnvironmentObject var cache: Cache
 
     func makeUIView(context: Context) -> WKWebView {
-        let contentController = WKUserContentController()
-        contentController.add(context.coordinator, name: "quiz")
-        
         let configuration = WKWebViewConfiguration()
-        configuration.userContentController = contentController
-        
+        configuration.userContentController.add(context.coordinator, name: "quiz")
         let wkWebView = WKWebView(frame: .zero, configuration: configuration)
+        wkWebView.isInspectable = true
+        wkWebView.navigationDelegate = context.coordinator
         wkWebView.load(request)
-
         return wkWebView
     }
 
-    func updateUIView(_ uiView: UIViewType, context: Context) { }
+    func updateUIView(_ uiView: WKWebView, context: Context) { }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator()
+        Coordinator(self)
     }
 
-    final class Coordinator: NSObject, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+        var parent: WebView
+        
+        init(_ parent: WebView) {
+            self.parent = parent
+        }
+        
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            do {
+                let data = try JSONSerialization.data(withJSONObject: message.body)
+                let response = try JSONDecoder().decode(QuizResponse.self, from: data)
+                
+                switch response.type {
+                case .navigate:
+                    guard let route = response.route else { return }
+                    navigate(to: route)
+                    
+                case .answerSelected:
+                    guard let questionId = response.questionId else { return }
+                    print("🔍 Answer selected with id:", response.questionId ?? "nil")
+                    parent.cache.set(response, forKey: questionId)
+                case .quizCompleted:
+                    parent.didFinishQuiz = true
+                }
+            } catch {
+                print("❌ Erro ao decodificar:", error)
+            }
+        }
 
-        func userContentController(_ userContentController: WKUserContentController,
-                                   didReceive message: WKScriptMessage) {
+        private func navigate(to route: String) {
+            guard let url = parent.request.url,
+                  let scheme = url.scheme,
+                  let port = url.port,
+                  let host = url.host,
+                  let baseUrl = URL(string: "\(scheme)://\(host):\(port)")
+            else {
+                return
+            }
+            let newUrl = baseUrl.appendingPathComponent(route)
+            let request = URLRequest(url: newUrl)
+            parent.navigator.push(route: .webView(request: request))
+        }
+        
+        private func sendCachedAnswersToWeb(webView: WKWebView) {
+            var answers: [QuizResponse] = []
+    
+            for key in parent.cache.keys {
+                if let response: QuizResponse = parent.cache.get(QuizResponse.self, forKey: key) {
+                    answers.append(response)
+                }
+            }
+
+            if !answers.isEmpty,
+               let jsonData = try? JSONEncoder().encode(answers),
+               let jsonString = String(data: jsonData, encoding: .utf8) {
+                let js = """
+                if (window.onNativeMessage) {
+                  window.onNativeMessage({ type: 'loadAnswers', payload: \(jsonString) });
+                } else {
+                  console.warn('[iOS] onNativeMessage não definido ainda');
+                }
+                """
+                webView.evaluateJavaScript(js)
+                
+                print("📤 Enviando respostas ao WebView:", answers.count)
+            } else {
+                print("⚠️ Nenhuma resposta encontrada no cache")
+            }
+        }
+
+        
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            withAnimation {
+                parent.isLoading = false
+            }
             
+            if (webView.url!.absoluteString.contains("resultado")) {
+                sendCachedAnswersToWeb(webView: webView)
+            }
+
         }
     }
-
 }
