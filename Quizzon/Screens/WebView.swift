@@ -20,9 +20,34 @@ struct WebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(context.coordinator, name: "quiz")
+        
+        let disableTextSelectionScript = WKUserScript(source: """
+        (function() {
+          const style = document.createElement('style');
+          style.textContent = `
+            * {
+              -webkit-user-select: none !important;
+              user-select: none !important;
+              -webkit-touch-callout: none !important;
+            }
+          `;
+          document.head.appendChild(style);
+        })();
+        """, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
+        configuration.userContentController.addUserScript(disableTextSelectionScript)
+
+        let disableZoomScript = WKUserScript(source:  """
+        var meta = document.createElement('meta');
+        meta.name = 'viewport';
+        meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
+        document.getElementsByTagName('head')[0].appendChild(meta);
+        """, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        configuration.userContentController.addUserScript(disableZoomScript)
+
         let wkWebView = WKWebView(frame: .zero, configuration: configuration)
         wkWebView.isInspectable = true
         wkWebView.navigationDelegate = context.coordinator
+        
         wkWebView.load(request)
         return wkWebView
     }
