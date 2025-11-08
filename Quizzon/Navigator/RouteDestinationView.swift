@@ -16,9 +16,6 @@ struct RouteDestinationView: View {
         switch route {
         case .webView(let request):
             WebViewContainer(request: request)
-        case .result(let data):
-            let result = try? JSONDecoder().decode(QuizResult.self, from: data)
-            QuizResultView(result: result)
         }
     }
 }
