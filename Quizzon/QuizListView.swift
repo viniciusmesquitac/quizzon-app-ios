@@ -15,7 +15,7 @@ struct QuizListView: View {
         Quiz(
             name: "Quiz Exemplo",
             description: "Quiz Exemplo",
-            url: "http://localhost:8080"
+            url: "https://quizzon-app-web.vercel.app"
         )
     ]
     

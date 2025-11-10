@@ -90,9 +90,8 @@ struct WebView: UIViewRepresentable {
         private func navigate(to route: String) {
             guard let url = parent.request.url,
                   let scheme = url.scheme,
-                  let port = url.port,
                   let host = url.host,
-                  let baseUrl = URL(string: "\(scheme)://\(host):\(port)")
+                  let baseUrl = URL(string: "\(scheme)://\(host)")
             else {
                 return
             }
